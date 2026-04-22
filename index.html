@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Primetrade — Task Manager</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700&display=swap" rel="stylesheet">
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --surface: #13131a;
+      --surface2: #1c1c27;
+      --border: rgba(255,255,255,0.07);
+      --border-hover: rgba(255,255,255,0.15);
+      --text: #f0efe8;
+      --muted: #6b6b80;
+      --accent: #c8f135;
+      --accent-dim: rgba(200,241,53,0.12);
+      --accent-dark: #8aaa1a;
+      --danger: #ff4d4d;
+      --danger-dim: rgba(255,77,77,0.1);
+      --admin: #f5a623;
+      --admin-dim: rgba(245,166,35,0.12);
+      --success: #4dff91;
+      --success-dim: rgba(77,255,145,0.1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* noise texture overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app { position: relative; z-index: 1; }
+
+    /* ── HEADER ── */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 32px;
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(10,10,15,0.85);
+    }
+
+    .logo {
+      font-family: 'DM Serif Display', serif;
+      font-size: 1.5rem;
+      letter-spacing: -0.02em;
+    }
+
+    .logo span { color: var(--accent); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .badge.user { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(200,241,53,0.25); }
+    .badge.admin { background: var(--admin-dim); color: var(--admin); border: 1px solid rgba(245,166,35,0.25); }
+
+    .badge-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .header-right { display: flex; align-items: center; gap: 12px; }
+
+    /* ── MAIN ── */
+    .main { max-width: 1100px; margin: 0 auto; padding: 48px 32px; }
+
+    /* ── AUTH SECTION ── */
+    .auth-hero {
+      text-align: center;
+      margin-bottom: 56px;
+    }
+
+    .auth-hero h1 {
+      font-family: 'DM Serif Display', serif;
+      font-size: clamp(2.8rem, 6vw, 5rem);
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      margin-bottom: 16px;
+    }
+
+    .auth-hero h1 em {
+      font-style: italic;
+      color: var(--accent);
+    }
+
+    .auth-hero p {
+      color: var(--muted);
+      font-size: 1.05rem;
+      max-width: 480px;
+      margin: 0 auto;
+      line-height: 1.6;
+    }
+
+    .auth-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
+    /* ── CARDS ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px;
+      transition: border-color 0.2s;
+    }
+
+    .card:hover { border-color: var(--border-hover); }
+
+    .card-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .card h2 {
+      font-family: 'DM Serif Display', serif;
+      font-size: 1.6rem;
+      margin-bottom: 20px;
+    }
+
+    /* ── FORMS ── */
+    .form-group { margin-bottom: 14px; }
+
+    .form-group label {
+      display: block;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+      letter-spacing: 0.04em;
+    }
+
+    .form-group input,
+    .form-group textarea,
+    .form-group select {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 14px;
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+
+    .form-group input:focus,
+    .form-group textarea:focus,
+    .form-group select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(200,241,53,0.1);
+    }
+
+    .form-group textarea { min-height: 80px; resize: vertical; }
+
+    .form-group select option { background: var(--surface2); }
+
+    /* ── BUTTONS ── */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 11px 20px;
+      border: none;
+      border-radius: 10px;
+      font-family: 'Syne', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+      white-space: nowrap;
+    }
+
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #0a0a0f;
+      width: 100%;
+      margin-top: 4px;
+    }
+
+    .btn-primary:hover:not(:disabled) { background: #d4f74a; transform: translateY(-1px); }
+
+    .btn-ghost {
+      background: var(--surface2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .btn-ghost:hover:not(:disabled) { border-color: var(--border-hover); }
+
+    .btn-danger {
+      background: var(--danger-dim);
+      color: var(--danger);
+      border: 1px solid rgba(255,77,77,0.2);
+      padding: 7px 13px;
+      font-size: 0.82rem;
+    }
+
+    .btn-danger:hover:not(:disabled) { background: rgba(255,77,77,0.2); }
+
+    .btn-edit {
+      background: var(--accent-dim);
+      color: var(--accent);
+      border: 1px solid rgba(200,241,53,0.2);
+      padding: 7px 13px;
+      font-size: 0.82rem;
+    }
+
+    .btn-edit:hover:not(:disabled) { background: rgba(200,241,53,0.2); }
+
+    .btn-sm { padding: 8px 14px; font-size: 0.85rem; }
+
+    /* ── ALERTS ── */
+    .alert {
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .alert-error { background: var(--danger-dim); color: var(--danger); border: 1px solid rgba(255,77,77,0.2); }
+    .alert-success { background: var(--success-dim); color: var(--success); border: 1px solid rgba(77,255,145,0.2); }
+    .alert-admin { background: var(--admin-dim); color: var(--admin); border: 1px solid rgba(245,166,35,0.2); }
+
+    /* ── DASHBOARD ── */
+    .dashboard-header {
+      margin-bottom: 32px;
+    }
+
+    .dashboard-title {
+      font-family: 'DM Serif Display', serif;
+      font-size: 2.4rem;
+      letter-spacing: -0.02em;
+      margin-bottom: 4px;
+    }
+
+    .dashboard-sub { color: var(--muted); font-size: 0.95rem; }
+
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    /* ── TASK LIST ── */
+    .tasks-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .tasks-header h3 {
+      font-family: 'DM Serif Display', serif;
+      font-size: 1.4rem;
+    }
+
+    .task-count {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 10px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      font-family: 'DM Mono', monospace;
+    }
+
+    .task-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      margin-bottom: 10px;
+      transition: border-color 0.2s;
+    }
+
+    .task-item:hover { border-color: var(--border-hover); }
+
+    .task-item.editing {
+      border-color: rgba(200,241,53,0.3);
+      background: rgba(200,241,53,0.03);
+    }
+
+    .task-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .task-name {
+      font-weight: 600;
+      font-size: 1rem;
+      line-height: 1.3;
+    }
+
+    .task-desc {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-bottom: 10px;
+      line-height: 1.5;
+    }
+
+    .task-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .task-actions { display: flex; gap: 6px; }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      font-family: 'DM Mono', monospace;
+      letter-spacing: 0.03em;
+    }
+
+    .status-pending { background: rgba(107,107,128,0.15); color: var(--muted); border: 1px solid rgba(107,107,128,0.2); }
+    .status-in_progress { background: var(--admin-dim); color: var(--admin); border: 1px solid rgba(245,166,35,0.2); }
+    .status-done { background: var(--success-dim); color: var(--success); border: 1px solid rgba(77,255,145,0.2); }
+
+    .owner-tag {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-family: 'DM Mono', monospace;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 48px 20px;
+      color: var(--muted);
+    }
+
+    .empty-state .icon { font-size: 2.5rem; margin-bottom: 12px; }
+    .empty-state p { font-size: 0.95rem; }
+
+    /* ── DIVIDER ── */
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 20px 0;
+    }
+
+    /* ── INLINE EDIT ── */
+    .inline-edit { margin-top: 12px; }
+    .inline-edit .form-group { margin-bottom: 10px; }
+    .inline-edit-actions { display: flex; gap: 8px; margin-top: 10px; }
+
+    /* ── MONO TAG ── */
+    .mono { font-family: 'DM Mono', monospace; }
+
+    @media (max-width: 760px) {
+      .auth-grid { grid-template-columns: 1fr; }
+      .dashboard-grid { grid-template-columns: 1fr; }
+      .header { padding: 16px 20px; }
+      .main { padding: 32px 20px; }
+    }
+  </style>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel">
+  const { useState, useEffect } = React;
+
+  const API = "http://localhost:8000";
+  const TOKEN_KEY = "pt_token";
+
+  const http = axios.create({ baseURL: API });
+
+  function parseJwt(token) {
+    try {
+      return JSON.parse(atob(token.split('.')[1]));
+    } catch { return null; }
+  }
+
+  function getError(err) {
+    const d = err.response?.data?.detail;
+    if (!d) return err.message || "Something went wrong.";
+    return typeof d === "string" ? d : JSON.stringify(d);
+  }
+
+  function StatusPill({ status }) {
+    return (
+      <span className={`status-pill status-${status}`}>
+        {status === "in_progress" ? "In Progress" : status.charAt(0).toUpperCase() + status.slice(1)}
+      </span>
+    );
+  }
+
+  function App() {
+    const [token, setToken] = useState(localStorage.getItem(TOKEN_KEY) || "");
+    const [userInfo, setUserInfo] = useState(null);
+
+    const [regForm, setRegForm] = useState({ email: "", password: "" });
+    const [loginForm, setLoginForm] = useState({ email: "", password: "" });
+    const [taskForm, setTaskForm] = useState({ title: "", description: "", status: "pending" });
+
+    const [tasks, setTasks] = useState([]);
+    const [editingTask, setEditingTask] = useState(null);
+    const [editForm, setEditForm] = useState({});
+
+    const [globalMsg, setGlobalMsg] = useState(null); // { type, text }
+    const [authErr, setAuthErr] = useState("");
+    const [taskErr, setTaskErr] = useState("");
+    const [busy, setBusy] = useState(false);
+    const [loadingTasks, setLoadingTasks] = useState(false);
+
+    useEffect(() => {
+      if (token) {
+        localStorage.setItem(TOKEN_KEY, token);
+        const info = parseJwt(token);
+        setUserInfo(info);
+        fetchTasks();
+      } else {
+        localStorage.removeItem(TOKEN_KEY);
+        setUserInfo(null);
+        setTasks([]);
+      }
+    }, [token]);
+
+    function authHeader() {
+      return { Authorization: `Bearer ${token}` };
+    }
+
+    function flash(type, text) {
+      setGlobalMsg({ type, text });
+      setTimeout(() => setGlobalMsg(null), 4000);
+    }
+
+    async function fetchTasks() {
+      setLoadingTasks(true);
+      setTaskErr("");
+      try {
+        const res = await http.get("/api/v1/tasks", { headers: authHeader() });
+        setTasks(res.data);
+      } catch (e) {
+        setTaskErr(getError(e));
+      } finally {
+        setLoadingTasks(false);
+      }
+    }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      setBusy(true); setAuthErr("");
+      try {
+        const res = await http.post("/api/v1/auth/register", regForm);
+        flash("success", `✓ Registered ${res.data.email} as ${res.data.role}. You can log in now.`);
+        setRegForm({ email: "", password: "" });
+      } catch (e) {
+        setAuthErr(getError(e));
+      } finally { setBusy(false); }
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      setBusy(true); setAuthErr("");
+      try {
+        const fd = new FormData();
+        fd.append("username", loginForm.email);
+        fd.append("password", loginForm.password);
+        const res = await http.post("/api/v1/auth/login", fd);
+        setToken(res.data.access_token);
+        setLoginForm({ email: "", password: "" });
+      } catch (e) {
+        setAuthErr(getError(e));
+      } finally { setBusy(false); }
+    }
+
+    async function handleCreateTask(e) {
+      e.preventDefault();
+      setBusy(true); setTaskErr("");
+      try {
+        await http.post("/api/v1/tasks", taskForm, { headers: authHeader() });
+        setTaskForm({ title: "", description: "", status: "pending" });
+        flash("success", "✓ Task created.");
+        fetchTasks();
+      } catch (e) {
+        setTaskErr(getError(e));
+      } finally { setBusy(false); }
+    }
+
+    async function handleUpdateTask(taskId) {
+      setBusy(true); setTaskErr("");
+      try {
+        await http.put(`/api/v1/tasks/${taskId}`, editForm, { headers: authHeader() });
+        flash("success", "✓ Task updated.");
+        setEditingTask(null);
+        fetchTasks();
+      } catch (e) {
+        setTaskErr(getError(e));
+      } finally { setBusy(false); }
+    }
+
+    async function handleDeleteTask(taskId) {
+      setTaskErr("");
+      try {
+        await http.delete(`/api/v1/tasks/${taskId}`, { headers: authHeader() });
+        flash("success", "✓ Task deleted.");
+        fetchTasks();
+      } catch (e) {
+        setTaskErr(getError(e));
+      }
+    }
+
+    function startEdit(task) {
+      setEditingTask(task.id);
+      setEditForm({ title: task.title, description: task.description || "", status: task.status });
+    }
+
+    function logout() {
+      setToken("");
+      flash("success", "Logged out.");
+    }
+
+    const isAdmin = userInfo?.role === "admin";
+
+    return (
+      <div className="app">
+        <header className="header">
+          <div className="logo">Prime<span>trade</span></div>
+          <div className="header-right">
+            {userInfo && (
+              <div className={`badge ${isAdmin ? "admin" : "user"}`}>
+                <span className="badge-dot" />
+                {isAdmin ? "⚡ Admin" : "User"} — {userInfo.email}
+              </div>
+            )}
+            {token && (
+              <button className="btn btn-ghost btn-sm" onClick={logout}>Sign out</button>
+            )}
+          </div>
+        </header>
+
+        <main className="main">
+          {globalMsg && (
+            <div className={`alert alert-${globalMsg.type === "success" ? "success" : "error"}`}>
+              {globalMsg.text}
+            </div>
+          )}
+
+          {!token ? (
+            <>
+              <div className="auth-hero">
+                <h1>Secure tasks,<br /><em>instant access.</em></h1>
+                <p>Register or sign in to manage your tasks with JWT-protected APIs and role-based access control.</p>
+              </div>
+
+              <div className="auth-grid">
+                <div className="card">
+                  <div className="card-label">New here</div>
+                  <h2>Register</h2>
+                  <form onSubmit={handleRegister}>
+                    <div className="form-group">
+                      <label>Email</label>
+                      <input type="email" value={regForm.email}
+                        onChange={e => setRegForm({...regForm, email: e.target.value})} required />
+                    </div>
+                    <div className="form-group">
+                      <label>Password</label>
+                      <input type="password" value={regForm.password}
+                        onChange={e => setRegForm({...regForm, password: e.target.value})} required />
+                    </div>
+                    <p style={{fontSize:'0.78rem', color:'var(--muted)', marginBottom:'12px'}}>
+                      💡 Use <span className="mono">@primetrade.com</span> email for admin access.
+                    </p>
+                    <button className="btn btn-primary" type="submit" disabled={busy}>
+                      {busy ? "Creating account..." : "Create account →"}
+                    </button>
+                  </form>
+                </div>
+
+                <div className="card">
+                  <div className="card-label">Welcome back</div>
+                  <h2>Sign in</h2>
+                  <form onSubmit={handleLogin}>
+                    <div className="form-group">
+                      <label>Email</label>
+                      <input type="email" value={loginForm.email}
+                        onChange={e => setLoginForm({...loginForm, email: e.target.value})} required />
+                    </div>
+                    <div className="form-group">
+                      <label>Password</label>
+                      <input type="password" value={loginForm.password}
+                        onChange={e => setLoginForm({...loginForm, password: e.target.value})} required />
+                    </div>
+                    <button className="btn btn-primary" type="submit" disabled={busy}>
+                      {busy ? "Signing in..." : "Sign in →"}
+                    </button>
+                  </form>
+                  {authErr && <div className="alert alert-error" style={{marginTop:14}}>{authErr}</div>}
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="dashboard-header">
+                <h1 className="dashboard-title">
+                  {isAdmin ? "Admin Dashboard" : "My Tasks"}
+                </h1>
+                <p className="dashboard-sub">
+                  {isAdmin
+                    ? "You have admin privileges — you can delete any task."
+                    : "Create and manage your tasks. Admins can delete tasks."}
+                </p>
+                {isAdmin && (
+                  <div className="alert alert-admin" style={{marginTop:16, display:'inline-flex'}}>
+                    ⚡ Logged in as Admin — full delete access enabled
+                  </div>
+                )}
+              </div>
+
+              <div className="dashboard-grid">
+                {/* CREATE TASK */}
+                <div className="card">
+                  <div className="card-label">New task</div>
+                  <h2>Add Task</h2>
+                  <form onSubmit={handleCreateTask}>
+                    <div className="form-group">
+                      <label>Title</label>
+                      <input type="text" minLength="3" value={taskForm.title}
+                        onChange={e => setTaskForm({...taskForm, title: e.target.value})} required />
+                    </div>
+                    <div className="form-group">
+                      <label>Description</label>
+                      <textarea value={taskForm.description}
+                        onChange={e => setTaskForm({...taskForm, description: e.target.value})} />
+                    </div>
+                    <div className="form-group">
+                      <label>Status</label>
+                      <select value={taskForm.status}
+                        onChange={e => setTaskForm({...taskForm, status: e.target.value})}>
+                        <option value="pending">Pending</option>
+                        <option value="in_progress">In Progress</option>
+                        <option value="done">Done</option>
+                      </select>
+                    </div>
+                    <button className="btn btn-primary" type="submit" disabled={busy}>
+                      {busy ? "Creating..." : "Create task →"}
+                    </button>
+                  </form>
+                  {taskErr && <div className="alert alert-error" style={{marginTop:14}}>{taskErr}</div>}
+                </div>
+
+                {/* TASK LIST */}
+                <div>
+                  <div className="tasks-header">
+                    <h3>Tasks</h3>
+                    <div style={{display:'flex', gap:8, alignItems:'center'}}>
+                      <span className="task-count">{tasks.length} total</span>
+                      <button className="btn btn-ghost btn-sm" onClick={fetchTasks} disabled={loadingTasks}>
+                        {loadingTasks ? "↻ Loading..." : "↻ Refresh"}
+                      </button>
+                    </div>
+                  </div>
+
+                  {loadingTasks && (
+                    <div className="empty-state">
+                      <div className="icon">⏳</div>
+                      <p>Fetching tasks...</p>
+                    </div>
+                  )}
+
+                  {!loadingTasks && tasks.length === 0 && (
+                    <div className="empty-state">
+                      <div className="icon">📭</div>
+                      <p>No tasks yet. Create one to get started.</p>
+                    </div>
+                  )}
+
+                  {tasks.map(task => (
+                    <div className={`task-item ${editingTask === task.id ? "editing" : ""}`} key={task.id}>
+                      {editingTask === task.id ? (
+                        <div className="inline-edit">
+                          <div className="form-group">
+                            <label>Title</label>
+                            <input type="text" value={editForm.title}
+                              onChange={e => setEditForm({...editForm, title: e.target.value})} />
+                          </div>
+                          <div className="form-group">
+                            <label>Description</label>
+                            <textarea value={editForm.description}
+                              onChange={e => setEditForm({...editForm, description: e.target.value})} />
+                          </div>
+                          <div className="form-group">
+                            <label>Status</label>
+                            <select value={editForm.status}
+                              onChange={e => setEditForm({...editForm, status: e.target.value})}>
+                              <option value="pending">Pending</option>
+                              <option value="in_progress">In Progress</option>
+                              <option value="done">Done</option>
+                            </select>
+                          </div>
+                          <div className="inline-edit-actions">
+                            <button className="btn btn-primary btn-sm" onClick={() => handleUpdateTask(task.id)} disabled={busy}>
+                              Save
+                            </button>
+                            <button className="btn btn-ghost btn-sm" onClick={() => setEditingTask(null)}>
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="task-top">
+                            <div className="task-name">{task.title}</div>
+                            <StatusPill status={task.status} />
+                          </div>
+                          {task.description && (
+                            <p className="task-desc">{task.description}</p>
+                          )}
+                          <div className="task-footer">
+                            <span className="owner-tag mono">#{task.id} · owner {task.owner_id}</span>
+                            <div className="task-actions">
+                              <button className="btn btn-edit" onClick={() => startEdit(task)}>Edit</button>
+                              {isAdmin && (
+                                <button className="btn btn-danger" onClick={() => handleDeleteTask(task.id)}>
+                                  Delete
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </>
+          )}
+        </main>
+      </div>
+    );
+  }
+
+  ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+</script>
+</body>
+</html>
